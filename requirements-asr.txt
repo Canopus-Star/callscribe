@@ -1,0 +1,17 @@
+# ⚠️ 可选依赖：本地离线语音识别引擎（faster-whisper）
+# 不安装不影响 CallScribe 启动与使用：本地引擎会被标记为「不可用（NOT_INSTALLED）」，
+# auto 解析将回退到云端 ASR（若已配置）或离线演示引擎（demo）。
+#
+# 安装（需要联网下载较大的 wheel，体积约数百 MB）：
+#   .venv\Scripts\python.exe -m pip install -r requirements-asr.txt
+# 如默认源受限，可改用镜像：
+#   .venv\Scripts\python.exe -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements-asr.txt
+#
+# 安装后还需下载模型（首次会从 HuggingFace 下载，耗时取决于网速）：
+#   .venv\Scripts\python.exe -m app.engines.local_whisper --download-model small
+# 可用模型名：tiny / base / small / medium / large-v3（默认 small）。
+# 模型默认落在 data/models/<模型名>/（要求存在 model.bin）；
+# 也可把已下载的 CTranslate2 模型目录放到 data/models/<模型名>/，
+# 或用环境变量 CALLSCRIBE_WHISPER_MODEL_DIR 指向已有模型目录，然后重启服务。
+
+faster-whisper>=1.0

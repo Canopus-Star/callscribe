@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CallScribe · 通话录音转写工作台</title>
+  <meta name="description" content="CallScribe 通话录音转写工作台：本机运行的批量录音转写、说话人区分、摘要与多格式导出工具。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='6' fill='%231B5E63'/%3E%3Cpath d='M6.8 10.3v3.4M9.6 8.2v7.6M12.4 9.6v4.8' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M15.3 8.4h1.9l2.1 2.1v5.1h-4' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <div id="app">
+    <header class="appbar">
+      <div class="appbar-inner">
+        <a class="brand" href="#/workbench" aria-label="CallScribe 工作台首页">
+          <svg class="brand-logo" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+            <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#1B5E63"/>
+            <path d="M6.8 10.3v3.4M9.6 8.2v7.6M12.4 9.6v4.8" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M15.3 8.4h1.9l2.1 2.1v5.1h-4" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M17.2 8.4v2.1h2.1" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="brand-name">CallScribe</span>
+          <span class="brand-sub">通话录音转写工作台</span>
+        </a>
+        <nav class="mainnav" aria-label="主导航">
+          <a href="#/workbench" data-nav="workbench">工作台</a>
+          <a href="#/history" data-nav="history">历史记录</a>
+          <a href="#/settings" data-nav="settings">设置</a>
+        </nav>
+        <div class="appbar-right" id="status-area"></div>
+      </div>
+    </header>
+    <main id="view-root" class="view-root" tabindex="-1">
+      <div class="boot-loading" id="boot-loading">
+        <svg class="spinner" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>
+        </svg>
+        <span>正在连接本地服务…</span>
+      </div>
+    </main>
+  </div>
+  <div id="toast-root" class="toast-root" role="region" aria-label="通知" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <noscript>
+    <div class="noscript-note">CallScribe 需要启用 JavaScript 才能使用，请在现代浏览器（Edge / Chrome）中打开并允许脚本运行。</div>
+  </noscript>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
