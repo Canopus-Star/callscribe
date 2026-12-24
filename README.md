@@ -78,6 +78,7 @@ python -m venv .venv
   1. 从 <https://www.python.org/downloads/windows/> 安装 Python 3.12 / 3.13，安装界面勾选 **Add python.exe to PATH**，装完重新双击 `start.bat`；
   2. 在命令提示符执行 `winget install -e --id Python.Python.3.12`，装完重新双击 `start.bat`；
   3. 已安装但不在 PATH：设置环境变量 `CALLSCRIBE_PYTHON` 指向 `python.exe` 完整路径（如 `set CALLSCRIBE_PYTHON=C:\Python312\python.exe`）后重试。
+- **提示「当前目录不是完整的 CallScribe 程序目录」**：说明只是把 `start.bat` 单独复制到了桌面或别的文件夹。`start.bat` 依赖同目录的 `requirements.txt`、`app/`、`web/` 等文件，请双击**项目文件夹里**的 `start.bat`，或在桌面创建指向它的快捷方式（不要单独拷贝 bat）。
 - **依赖安装失败**：`start.bat` 会按 默认源 → 清华镜像 → 阿里云镜像 依次重试；仍失败请检查网络或代理，或手动执行：
   `.venv\Scripts\python.exe -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt`
 - **端口被占用**：`.venv\Scripts\python.exe run.py --port 8788`。
