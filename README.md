@@ -70,6 +70,19 @@ python -m venv .venv
 
 在工作台把 `sample_dual_6s.wav` 拖进去：任务会以 demo 引擎完成，展示「坐席 / 客户」交替的通话转写、规则摘要、要点、待办与关键词（带琥珀色「演示」标注）。换成真实录音并启用真实引擎后，同样的流程会得到真实转写结果。
 
+### 启动失败排查（Windows）
+
+`start.bat` 会自动查找可用的 Python 3.10+：依次尝试 `py` 启动器、`python` / `python3`、`%LOCALAPPDATA%\Programs\Python\Python3*`、`C:\Program Files\Python3*`、`C:\Python3*` 以及 conda / miniconda，并自动跳过 Microsoft Store 的空壳别名；都不存在时会给出中文指引，并询问是否用 winget 自动安装 Python 3.12。
+
+- **提示「未找到可用的 Python」或「创建虚拟环境失败」**：说明本机没有可用的 Python 3.10+。任选其一：
+  1. 从 <https://www.python.org/downloads/windows/> 安装 Python 3.12 / 3.13，安装界面勾选 **Add python.exe to PATH**，装完重新双击 `start.bat`；
+  2. 在命令提示符执行 `winget install -e --id Python.Python.3.12`，装完重新双击 `start.bat`；
+  3. 已安装但不在 PATH：设置环境变量 `CALLSCRIBE_PYTHON` 指向 `python.exe` 完整路径（如 `set CALLSCRIBE_PYTHON=C:\Python312\python.exe`）后重试。
+- **依赖安装失败**：`start.bat` 会按 默认源 → 清华镜像 → 阿里云镜像 依次重试；仍失败请检查网络或代理，或手动执行：
+  `.venv\Scripts\python.exe -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt`
+- **端口被占用**：`.venv\Scripts\python.exe run.py --port 8788`。
+- `start.bat` 采用 GBK（cp936）编码 + CRLF 换行，以适配中文 Windows 的 cmd.exe 解析（避免 UTF-8 批处理在长流程下的解析偏移问题）；修改时请保持该编码。
+
 ## 转写引擎
 
 | 引擎 | 说明 | 何时使用 |

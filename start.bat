@@ -1,52 +1,155 @@
 @echo off
-setlocal
-chcp 65001 >nul
+rem NOTE: this file is GBK (cp936) encoded so cmd.exe parses Chinese text reliably.
+setlocal EnableExtensions
+chcp 936 >nul
 cd /d "%~dp0"
 title CallScribe
 
 set "PY=.venv\Scripts\python.exe"
+set "PY_CMD="
+set "PY_ARG="
 
-echo [CallScribe] æ­£åœ¨æ£€æŸ¥è¿è¡Œç¯å¢ƒ...
+echo [CallScribe] ÕıÔÚ¼ì²éÔËĞĞ»·¾³...
 
+if not exist "%PY%" goto :need_venv
+rem ÒÑÓĞµÄ .venv ±ØĞëÄÜÔËĞĞÇÒ Python >= 3.10£¬·ñÔòÖØ½¨£¨ÀıÈç´Ó±ğµÄµçÄÔ¿½±´¹ıÀ´£©
+"%PY%" -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
+if not errorlevel 1 goto :check_deps
+echo [CallScribe] ¼ì²âµ½ .venv µ«ÎŞ·¨ÔËĞĞ»ò Python °æ±¾µÍÓÚ 3.10£¬½«É¾³ı²¢ÖØĞÂ´´½¨...
+rmdir /s /q ".venv"
+
+:need_venv
+echo [CallScribe] Î´¼ì²âµ½ĞéÄâ»·¾³ .venv£¬ÕıÔÚ²éÕÒ¿ÉÓÃµÄ Python£¨ĞèÒª 3.10 ¼°ÒÔÉÏ£©...
+call :find_python
+if defined PY_CMD goto :do_create_venv
+call :no_python
+if not defined PY_CMD goto :fail
+
+:do_create_venv
+echo [CallScribe] Ê¹ÓÃ Python£º%PY_CMD% %PY_ARG%
+echo [CallScribe] ÕıÔÚ´´½¨ĞéÄâ»·¾³ .venv ...
+%PY_CMD% %PY_ARG% -m venv .venv
 if not exist "%PY%" (
-  echo [CallScribe] æœªæ£€æµ‹åˆ°è™šæ‹Ÿç¯å¢ƒ .venvï¼Œæ­£åœ¨åˆ›å»º...
-  where py >nul 2>nul
-  if not errorlevel 1 (
-    py -3 -m venv .venv
-  ) else (
-    python -m venv .venv
-  )
-  if not exist "%PY%" (
-    echo [CallScribe] åˆ›å»ºè™šæ‹Ÿç¯å¢ƒå¤±è´¥ï¼šè¯·å…ˆå®‰è£… Python 3.10 åŠä»¥ä¸Šç‰ˆæœ¬å¹¶åŠ å…¥ PATHï¼Œç„¶åé‡æ–°åŒå‡» start.batã€‚
-    pause
-    exit /b 1
-  )
+  echo [CallScribe] ´´½¨ĞéÄâ»·¾³Ê§°Ü£º¸Ã Python ¿ÉÄÜÈ±ÉÙ venv Ä£¿é£¬»òµ±Ç°Ä¿Â¼Ã»ÓĞĞ´ÈëÈ¨ÏŞ¡£
+  echo             ÇëÖØĞÂ°²×° Python 3.12 / 3.13£¨°²×°Ê±¹´Ñ¡ "Add python.exe to PATH"£©£¬È»ºóÖØĞÂË«»÷ start.bat¡£
+  goto :fail
+)
+"%PY%" -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
+if errorlevel 1 (
+  echo [CallScribe] ĞéÄâ»·¾³ÖĞµÄ Python °æ±¾µÍÓÚ 3.10£ºÇë°²×° Python 3.10 ¼°ÒÔÉÏ°æ±¾£¬É¾³ı±¾Ä¿Â¼ÏÂµÄ .venv ºóÖØÊÔ¡£
+  goto :fail
 )
 
+:check_deps
 "%PY%" -c "import importlib.util as u, sys; mods=('fastapi','uvicorn','httpx','docx','imageio_ffmpeg','pydantic'); sys.exit(0 if all(u.find_spec(m) for m in mods) and (u.find_spec('python_multipart') or u.find_spec('multipart')) else 1)" >nul 2>nul
 if errorlevel 1 (
-  echo [CallScribe] ç¼ºå°‘è¿è¡Œä¾èµ–ï¼Œæ­£åœ¨å®‰è£…ï¼ˆé¦–æ¬¡è¿è¡Œéœ€è¦è”ç½‘ï¼‰...
+  echo [CallScribe] È±ÉÙÔËĞĞÒÀÀµ£¬ÕıÔÚ°²×°£¨Ê×´ÎÔËĞĞĞèÒªÁªÍø£©...
   "%PY%" -m pip install --disable-pip-version-check -r requirements.txt
   if errorlevel 1 (
-    echo [CallScribe] é»˜è®¤æºå®‰è£…å¤±è´¥ï¼Œæ”¹ç”¨æ¸…åé•œåƒé‡è¯•...
+    echo [CallScribe] Ä¬ÈÏÔ´°²×°Ê§°Ü£¬¸ÄÓÃÇå»ª¾µÏñÖØÊÔ...
     "%PY%" -m pip install --disable-pip-version-check -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
     if errorlevel 1 (
-      echo [CallScribe] æ¸…åé•œåƒå®‰è£…å¤±è´¥ï¼Œæ”¹ç”¨é˜¿é‡Œäº‘é•œåƒé‡è¯•...
+      echo [CallScribe] Çå»ª¾µÏñ°²×°Ê§°Ü£¬¸ÄÓÃ°¢ÀïÔÆ¾µÏñÖØÊÔ...
       "%PY%" -m pip install --disable-pip-version-check -i https://mirrors.aliyun.com/pypi/simple -r requirements.txt
       if errorlevel 1 (
-        echo [CallScribe] ä¾èµ–å®‰è£…å¤±è´¥ï¼šè¯·æ£€æŸ¥ç½‘ç»œè¿æ¥åé‡è¯•ï¼Œæˆ–æ‰‹åŠ¨æ‰§è¡Œï¼š
+        echo [CallScribe] ÒÀÀµ°²×°Ê§°Ü£ºÇë¼ì²éÍøÂçÁ¬½ÓºóÖØÊÔ£¬»òÊÖ¶¯Ö´ĞĞ£º
         echo     .venv\Scripts\python.exe -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
-        pause
-        exit /b 1
+        goto :fail
       )
     )
   )
 )
 
-echo [CallScribe] ä¾èµ–å°±ç»ªï¼Œæ­£åœ¨å¯åŠ¨æœåŠ¡ï¼ˆå¯åŠ¨åä¼šè‡ªåŠ¨æ‰“å¼€æµè§ˆå™¨ï¼‰...
+echo [CallScribe] ÒÀÀµ¾ÍĞ÷£¬ÕıÔÚÆô¶¯·şÎñ£¨Æô¶¯ºó»á×Ô¶¯´ò¿ªä¯ÀÀÆ÷£»¹Ø±Õ±¾´°¿Ú¼´Í£Ö¹·şÎñ£©...
 "%PY%" run.py %*
 if errorlevel 1 (
-  echo [CallScribe] æœåŠ¡å¼‚å¸¸é€€å‡ºï¼Œè¯·æŸ¥çœ‹ä¸Šæ–¹æ—¥å¿—ã€‚
-  pause
+  echo [CallScribe] ·şÎñÒì³£ÍË³ö£¬Çë²é¿´ÉÏ·½ÈÕÖ¾¡£
+  goto :fail
 )
 endlocal
+exit /b 0
+
+rem ============ ×Ó¹ı³Ì£º²éÕÒ¿ÉÓÃµÄ Python ============
+
+:find_python
+rem 1) ÓÃ»§ÏÔÊ½Ö¸¶¨£ºCALLSCRIBE_PYTHON=C:\path\to\python.exe
+if not defined CALLSCRIBE_PYTHON goto :fp_launcher
+if exist "%CALLSCRIBE_PYTHON%" call :try_python "%CALLSCRIBE_PYTHON%" ""
+if defined PY_CMD exit /b 0
+echo [CallScribe] ÌáÊ¾£º»·¾³±äÁ¿ CALLSCRIBE_PYTHON Ö¸ÏòµÄÂ·¾¶²»´æÔÚ»ò°æ±¾µÍÓÚ 3.10£º%CALLSCRIBE_PYTHON%
+
+:fp_launcher
+rem 2) py Æô¶¯Æ÷£¨¶à°æ±¾²¢´æÊ±ÓÅÏÈÑ¡½ÏĞÂ°æ±¾£©
+for %%V in (3.13 3.12 3.11 3.10 3) do if not defined PY_CMD call :try_python "py" "-%%V"
+if defined PY_CMD exit /b 0
+
+rem 3) PATH ÖĞµÄ python / python3£¨»á×Ô¶¯Ìø¹ı Microsoft Store µÄ¿Õ¿Ç±ğÃû£©
+for %%C in (python python3) do if not defined PY_CMD call :try_python "%%C" ""
+if defined PY_CMD exit /b 0
+
+rem 4) ³£¼û°²×°Ä¿Â¼£¨python.org °²×°°ü / winget / ±ãĞ¯°²×°£©
+for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do if not defined PY_CMD call :try_python "%%~D\python.exe" ""
+for /d %%D in ("%ProgramFiles%\Python3*") do if not defined PY_CMD call :try_python "%%~D\python.exe" ""
+for /d %%D in ("%ProgramFiles(x86)%\Python3*") do if not defined PY_CMD call :try_python "%%~D\python.exe" ""
+for /d %%D in ("C:\Python3*") do if not defined PY_CMD call :try_python "%%~D\python.exe" ""
+
+rem 5) conda / miniconda
+for %%P in ("%USERPROFILE%\miniconda3\python.exe" "%USERPROFILE%\anaconda3\python.exe" "%LOCALAPPDATA%\miniconda3\python.exe" "%LOCALAPPDATA%\anaconda3\python.exe" "%ProgramData%\miniconda3\python.exe" "%ProgramData%\anaconda3\python.exe") do if not defined PY_CMD call :try_python "%%~P" ""
+exit /b 0
+
+rem try_python: arg1 = command or full path, arg2 = optional launcher arg (e.g. -3.12).
+rem Do NOT put percent-argument references in rem lines here (cmd misparses them after chcp 65001).
+:try_python
+set "CAND=%~1"
+set "CARG=%~2"
+if not defined CAND exit /b 1
+echo "%CAND%" | findstr /i /c:"\WindowsApps\" >nul
+if not errorlevel 1 exit /b 1
+if exist "%CAND%" goto :tp_probe
+where "%CAND%" >nul 2>nul
+if errorlevel 1 exit /b 1
+:tp_probe
+"%CAND%" %CARG% -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 2)" >nul 2>nul
+if errorlevel 1 exit /b 1
+set "PY_CMD=%CAND%"
+if defined CARG set "PY_ARG=%CARG%"
+exit /b 0
+
+rem ============ ×Ó¹ı³Ì£ºÃ»ÓĞÕÒµ½ Python Ê±µÄÖ¸Òı ============
+
+:no_python
+echo.
+echo [CallScribe] Î´ÕÒµ½¿ÉÓÃµÄ Python£¨ĞèÒª 3.10 ¼°ÒÔÉÏ£©¡£ÒÑ³¢ÊÔ£ºpy Æô¶¯Æ÷¡¢python¡¢python3 ÒÔ¼°³£¼û°²×°Ä¿Â¼¡£
+echo.
+echo   ½â¾ö·½·¨£¨ÈÎÑ¡ÆäÒ»£©£º
+echo   1. °²×° Python 3.12 / 3.13£ºhttps://www.python.org/downloads/windows/
+echo      °²×°½çÃæÎñ±Ø¹´Ñ¡ "Add python.exe to PATH"£¬×°ÍêºóÖØĞÂË«»÷ start.bat¡£
+echo   2. ÓÃ winget °²×°£¨Windows 10/11£©£º´ò¿ªÃüÁîÌáÊ¾·ûÖ´ĞĞ
+echo        winget install -e --id Python.Python.3.12
+echo      ×°ÍêºóÖØĞÂË«»÷ start.bat¡£
+echo   3. ÒÑ°²×°µ«²»ÔÚ PATH£ºÉèÖÃ»·¾³±äÁ¿ CALLSCRIBE_PYTHON Îª python.exe µÄÍêÕûÂ·¾¶ºóÖØÊÔ¡£
+echo.
+where winget >nul 2>nul
+if errorlevel 1 (
+  echo [CallScribe] ±¾»úÎ´ÕÒµ½ winget£¬Çë°´·½·¨ 1 ÊÖ¶¯°²×°¡£
+  exit /b 0
+)
+set "ANS="
+set /p "ANS=[CallScribe] ÊÇ·ñÏÖÔÚ³¢ÊÔÓÃ winget ×Ô¶¯°²×° Python 3.12£¿ÊäÈë Y ºó»Ø³µÈ·ÈÏ£¬Ö±½Ó»Ø³µÌø¹ı£º"
+if /i not "%ANS%"=="Y" exit /b 0
+echo [CallScribe] ÕıÔÚÍ¨¹ı winget °²×° Python 3.12£¨¿ÉÄÜĞèÒª¼¸·ÖÖÓ£¬²¢¿ÉÄÜµ¯³öÈ¨ÏŞÈ·ÈÏ£©...
+winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
+if errorlevel 1 (
+  echo [CallScribe] winget °²×°Ê§°Ü£¬Çë°´·½·¨ 1 ÊÖ¶¯°²×° Python¡£
+  exit /b 0
+)
+call :find_python
+if defined PY_CMD exit /b 0
+echo [CallScribe] winget °²×°Íê³É£¬µ«ÈÔÎ´ÕÒµ½ Python¡£Çë¹Ø±Õ±¾´°¿ÚºóÖØĞÂË«»÷ start.bat¡£
+exit /b 0
+
+:fail
+echo.
+pause
+endlocal
+exit /b 1
