@@ -3,13 +3,24 @@
 模块被 import 时不会加载 faster-whisper、不会下载模型。
 下载模型 CLI：
     .venv\\Scripts\\python.exe -m app.engines.local_whisper --download-model small
+
+实现要点（2026-12-24 修复）：
+- 音频由本模块自行解码为 16 kHz 单声道 float32 数组（优先 stdlib `wave`，其次
+  imageio-ffmpeg 的 ffmpeg，最后才回退到 faster-whisper 自带的 PyAV 解码），
+  因此不依赖 PyAV 版本兼容。
+- VAD（Silero，基于 onnxruntime）默认「自动」：在**子进程**里探测 onnxruntime 能否导入，
+  不可用时自动关闭 VAD，避免把整个服务进程带崩。可用环境变量 CALLSCRIBE_WHISPER_VAD=0/1 强制。
+- 语言为 zh 时附带简体中文初始提示，降低繁体/无标点输出；可用 CALLSCRIBE_WHISPER_INITIAL_PROMPT 覆盖
+  （设为空串即关闭）。
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
+import wave
 from pathlib import Path
 from typing import Callable
 
@@ -27,7 +38,102 @@ from .base import (
 _IMPORT_STATE: bool | None = None
 _IMPORT_ERROR: str = ""
 
+# VAD 可用性缓存（onnxruntime 能否导入；在子进程中探测，避免原生崩溃影响主进程）
+_VAD_STATE: bool | None = None
+
+DEFAULT_ZH_PROMPT = "以下是普通话通话录音，使用简体中文。"
+
 DOWNLOADABLE_MODELS: tuple[str, ...] = config.LOCAL_MODEL_VALUES
+
+
+def _probe_onnxruntime() -> bool:
+    """在子进程中探测 onnxruntime 能否导入（崩溃/导入失败都视为不可用）。"""
+    try:
+        import importlib.util
+
+        if importlib.util.find_spec("onnxruntime") is None:
+            return False
+    except Exception:
+        return False
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", "import onnxruntime"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=60,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _vad_enabled() -> bool:
+    """VAD 开关：CALLSCRIBE_WHISPER_VAD=0/1 强制；否则按 onnxruntime 可用性自动决定。"""
+    global _VAD_STATE
+    env = os.environ.get("CALLSCRIBE_WHISPER_VAD", "").strip().lower()
+    if env in ("0", "false", "off", "no"):
+        return False
+    if env in ("1", "true", "on", "yes"):
+        return True
+    if _VAD_STATE is None:
+        _VAD_STATE = _probe_onnxruntime()
+    return _VAD_STATE
+
+
+def _initial_prompt(language: str | None) -> str | None:
+    """语言为 zh 时的初始提示；CALLSCRIBE_WHISPER_INITIAL_PROMPT 可覆盖（空串=关闭）。"""
+    env = os.environ.get("CALLSCRIBE_WHISPER_INITIAL_PROMPT")
+    if env is not None:
+        env = env.strip()
+        return env or None
+    return DEFAULT_ZH_PROMPT if language == "zh" else None
+
+
+def _decode_audio(path: str):
+    """把音频文件解码为 16 kHz 单声道 float32 numpy 数组。
+
+    顺序：stdlib wave（16-bit PCM / 单声道 / 16 kHz，流水线产物即为此格式）→ ffmpeg（imageio-ffmpeg）
+    → faster-whisper 自带的 PyAV 解码（最后回退）。不依赖 PyAV 版本兼容。
+    """
+    import numpy as np
+
+    # 1) stdlib wave 快路径
+    try:
+        with wave.open(path, "rb") as wf:
+            channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            rate = wf.getframerate()
+            frames = wf.getnframes()
+            if sampwidth == 2 and rate == 16000 and channels == 1 and frames > 0:
+                raw = wf.readframes(frames)
+                audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+                if audio.size:
+                    return np.ascontiguousarray(audio)
+    except (wave.Error, OSError, ValueError):
+        pass
+
+    # 2) ffmpeg（imageio-ffmpeg 自带二进制）
+    try:
+        from ..services import audio as audio_service
+
+        exe = audio_service._get_ffmpeg_exe()  # noqa: SLF001 - 复用统一的 ffmpeg 解析
+    except Exception:
+        exe = None
+    if exe:
+        cmd = [str(exe), "-nostdin", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]
+        try:
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+        except Exception as exc:  # pragma: no cover - 依赖外部进程
+            raise AppError("LOCAL_ASR_ERROR", f"音频解码失败：{_short_reason(exc)}") from exc
+        if proc.returncode == 0 and proc.stdout:
+            audio = np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+            if audio.size:
+                return np.ascontiguousarray(audio)
+
+    # 3) PyAV 回退（faster-whisper 自带）
+    from faster_whisper.audio import decode_audio  # 惰性导入
+
+    return np.ascontiguousarray(decode_audio(str(path), sampling_rate=16000))
 
 
 def _probe_import() -> bool:
@@ -48,9 +154,10 @@ def _probe_import() -> bool:
 
 def reset_import_cache() -> None:
     """清除探测缓存（测试/调试用）。"""
-    global _IMPORT_STATE, _IMPORT_ERROR
+    global _IMPORT_STATE, _IMPORT_ERROR, _VAD_STATE
     _IMPORT_STATE = None
     _IMPORT_ERROR = ""
+    _VAD_STATE = None
 
 
 def resolve_model_dir(model: str, data_dir: Path | None = None) -> Path:
@@ -143,11 +250,14 @@ class LocalWhisperEngine:
             channel = 0 if speaker_id == "spk0" else 1
             progress_cb(0)
             try:
+                audio = _decode_audio(str(wav_path))
+                language_arg = None if req.language == "auto" else req.language
                 seg_iter, info = model.transcribe(  # type: ignore[attr-defined]
-                    str(wav_path),
-                    language=None if req.language == "auto" else req.language,
-                    vad_filter=True,
+                    audio,
+                    language=language_arg,
+                    vad_filter=_vad_enabled(),
                     beam_size=5,
+                    initial_prompt=_initial_prompt(language_arg),
                 )
                 if result_language is None:
                     detected = getattr(info, "language", None)

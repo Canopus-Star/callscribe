@@ -5,13 +5,23 @@
 # 安装（需要联网下载较大的 wheel，体积约数百 MB）：
 #   .venv\Scripts\python.exe -m pip install -r requirements-asr.txt
 # 如默认源受限，可改用镜像：
-#   .venv\Scripts\python.exe -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements-asr.txt
+#   .venv\Scripts\python.exe -m pip install -i https://mirrors.aliyun.com/pypi/simple -r requirements-asr.txt
 #
-# 安装后还需下载模型（首次会从 HuggingFace 下载，耗时取决于网速）：
+# 版本约束（2026-12-24 实测，Windows / Intel i3-4130 / 4 核）：
+# - ctranslate2 固定 4.6.0：4.9.x 在本机加载模型即触发原生崩溃（access violation，会连带杀掉服务进程），
+#   4.6.0 已验证可稳定加载并转写；4.6.0 仍依赖 pkg_resources，因此附带 setuptools<81。
+# - 音频解码由 CallScribe 自己完成（stdlib wave → imageio-ffmpeg 的 ffmpeg → PyAV 回退），
+#   不再依赖 PyAV 版本是否兼容（faster-whisper 1.2.x 调用的 av.open(metadata_errors=...) 在 av 19 上会报 TypeError）。
+# - onnxruntime 只用于 VAD（Silero）：在子进程里探测能否导入，失败或崩溃时自动关闭 VAD；
+#   可用环境变量 CALLSCRIBE_WHISPER_VAD=0/1 强制关闭/开启。
+#
+# 安装后还需下载模型（体积较大；国内网络推荐 ModelScope 镜像，见 README）：
 #   .venv\Scripts\python.exe -m app.engines.local_whisper --download-model small
 # 可用模型名：tiny / base / small / medium / large-v3（默认 small）。
 # 模型默认落在 data/models/<模型名>/（要求存在 model.bin）；
 # 也可把已下载的 CTranslate2 模型目录放到 data/models/<模型名>/，
 # 或用环境变量 CALLSCRIBE_WHISPER_MODEL_DIR 指向已有模型目录，然后重启服务。
 
-faster-whisper>=1.0
+faster-whisper>=1.2,<2
+ctranslate2==4.6.0
+setuptools<81

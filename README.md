@@ -97,15 +97,21 @@ python -m venv .venv
 ### 启用本地离线引擎 faster-whisper（可选）
 
 ```powershell
+# 1) 安装依赖（ctranslate2 固定 4.6.0，原因见 requirements-asr.txt 注释）
 .venv\Scripts\python.exe -m pip install -r requirements-asr.txt
+# 2) 下载模型到 data/models/<模型名>/
 .venv\Scripts\python.exe -m app.engines.local_whisper --download-model small
 ```
 
-- 可用模型：`tiny / base / small / medium / large-v3`（默认建议 `small`，中文效果与速度较均衡；模型下载到 `data/models/<模型名>/`，首次需要联网下载）。
-- 也可以用环境变量 `CALLSCRIBE_WHISPER_MODEL_DIR` 指向已有的 CTranslate2 模型目录；模型列表在设置页「本地模型」中选择。
-- 安装完成后重启服务，设置页与 `/api/health` 中 `engines.local.available` 会变为 `true`，`auto` 即优先走本地。
+- 可用模型：`tiny / base / small / medium / large-v3`；默认 `small`，在 4 核 CPU 上约 **1.2 倍实时**（20 秒音频约 16 秒出结果），5 分钟通话大约 4–5 分钟；`medium` 更准但慢约 3–5 倍，`large-v3` 需要更强的机器。
+- 模型下载走 HuggingFace；国内网络可先 `set HF_ENDPOINT=https://hf-mirror.com` 再下载，或直接从 ModelScope 手动下载 `Systran/faster-whisper-small` 的 `model.bin / config.json / tokenizer.json / vocabulary.txt` 放进 `data/models/small/`。
+- 也可以用环境变量 `CALLSCRIBE_WHISPER_MODEL_DIR` 指向已有的 CTranslate2 模型目录；模型在设置页「本地模型」中选择。
+- 音频解码由应用自己完成（`wave` → ffmpeg → PyAV 回退），不依赖 PyAV 版本；VAD 依赖 onnxruntime，会在子进程里探测，导入失败或崩溃时**自动关闭 VAD**（可用 `CALLSCRIBE_WHISPER_VAD=0/1` 强制）。
+- 语言选 `zh` 时附带简体中文提示以减少繁体输出，可用 `CALLSCRIBE_WHISPER_INITIAL_PROMPT` 覆盖（设为空串即关闭）。
+- 安装完成后重启服务，设置页与 `/api/health` 中 `engines.local.available` 会变为 `true`，`auto` 即优先走本地；任务详情不再出现琥珀色「演示」标记。
+- 精度提示：电话录音常见 8 kHz 且带背景噪声，`small` 可用但不完美；单声道双人通话无法区分说话人（统一为「说话人 1」）。对准确率要求高时，建议在设置里配置云端 ASR，或换 `medium` 模型。
 
-> ⚠️ 本次交付环境未安装 `faster-whisper`、未下载模型，本地引擎的真实推理路径**未经实机验证**（仅验证了「未安装时的不可用状态与指引」以及惰性导入逻辑）。首次启用如遇问题，请查看设置页的引擎状态说明或终端日志。
+> 版本注意：`ctranslate2` 4.9.x 在部分 Windows 机器上加载模型即触发原生崩溃（会连带终止服务进程），因此 `requirements-asr.txt` 固定为 4.6.0；升级前请先在目标机器上单独验证。
 
 ### 配置云端 ASR（可选）
 
@@ -181,7 +187,7 @@ tests/                      # pytest 回归测试（194 个用例，Demo 引擎 
 
 ## 已知限制
 
-- **未安装真实本地 ASR**：`faster-whisper` 为可选依赖，本交付只验证了不可用状态与启用指引，真实模型推理未在本机实跑；真实云端 ASR / LLM 仅通过本地 stub 验证请求形状与回退逻辑，未用真实 Key 联网验证。
+- **本地 ASR 已在 Windows（Python 3.13 / 4 核 CPU）上用 `small` 模型实测通过**（`ctranslate2` 固定 4.6.0；音频由应用自行解码；onnxruntime 不可用时自动关闭 VAD）；`medium` / `large-v3` 与 GPU 加速未验证。真实云端 ASR / LLM 仍只通过本地 stub 验证请求形状与回退逻辑，未用真实 Key 联网验证。
 - **单声道录音不做声纹分离**：单声道通话会归为单一说话人「说话人 1」；只有双声道录音才会按声道区分坐席/客户。
 - **处理队列为单工作线程**：任务按 FIFO 串行处理（本地单用户场景足够；并发度可后续做成配置项）。
 - **演示引擎不是语音识别**：demo 输出内容与录音实际内容无关，仅用于演示与验收；任何正式使用都必须配置 local 或 cloud 引擎。
