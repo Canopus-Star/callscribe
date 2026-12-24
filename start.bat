@@ -4,6 +4,8 @@ setlocal EnableExtensions
 chcp 936 >nul
 cd /d "%~dp0"
 title CallScribe
+if not exist "requirements.txt" goto :missing_project
+if not exist "app\main.py" goto :missing_project
 
 set "PY=.venv\Scripts\python.exe"
 set "PY_CMD="
@@ -147,6 +149,16 @@ call :find_python
 if defined PY_CMD exit /b 0
 echo [CallScribe] winget 安装完成，但仍未找到 Python。请关闭本窗口后重新双击 start.bat。
 exit /b 0
+
+:missing_project
+echo.
+echo [CallScribe] 当前目录不是完整的 CallScribe 程序目录（缺少 requirements.txt 或 app 文件夹）。
+echo             请不要把 start.bat 单独复制到桌面或其它文件夹运行。
+echo             请双击项目文件夹里的 start.bat，或桌面上的 CallScribe 快捷方式。
+echo.
+pause
+endlocal
+exit /b 1
 
 :fail
 echo.
