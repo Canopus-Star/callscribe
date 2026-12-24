@@ -1,0 +1,2 @@
+# Windows 批处理按 CRLF 检出（start.bat 为 GBK/cp936 编码，保持 CRLF 以保证 cmd.exe 解析稳定）
+*.bat text eol=crlf
